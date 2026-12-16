@@ -347,6 +347,9 @@ object LyricsApi {
         // Nothing anywhere: Genius's plain text, unless the user turned the extra sources off.
         if (result == null && !extraSources && !extraSourcesOff && geniusOn)
             result = asking("genius", track) { fromGenius(cleanTitle(track.title), track.artist.substringBefore(",").trim()) }
+        if (result != null && track.durationMs >= 90_000L && result.lines.size in 1..3) {
+            Log.d("LyricsApi", "potentially incomplete lyrics: ${result.lines.size} lines for ${track.durationMs} ms; provider=${result.provider.orEmpty()}")
+        }
         val pending = answer?.isFailure == true
         cache[track.key] = when {
             result == null -> Miss()
