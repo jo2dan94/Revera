@@ -604,9 +604,12 @@ object LyricsApi {
         if (kotlin.math.abs(shift) < 60) return words
         Log.d("LyricsApi", "${words.provider}: moved by $shift ms to Spotify's timing ($agreeing of ${gaps.size} lines)")
         return words.copy(lines = words.lines.map { l ->
-            l.copy(timeMs = (l.timeMs + shift).coerceAtLeast(0), words = l.words?.map { w ->
-                w.copy(startMs = (w.startMs + shift).coerceAtLeast(0), endMs = if (w.endMs > 0) (w.endMs + shift).coerceAtLeast(0) else 0)
-            })
+            fun shifted(w: com.music.spotui.data.entity.LyricWord) = w.copy(
+                startMs = (w.startMs + shift).coerceAtLeast(0),
+                endMs = if (w.endMs > 0) (w.endMs + shift).coerceAtLeast(0) else 0,
+            )
+            l.copy(timeMs = (l.timeMs + shift).coerceAtLeast(0), words = l.words?.map(::shifted),
+                backgroundWords = l.backgroundWords?.map(::shifted))
         })
     }
 
