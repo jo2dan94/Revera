@@ -4,6 +4,9 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollToIndex
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performTouchInput
 import com.music.spotui.data.entity.SongsModel
@@ -54,5 +57,27 @@ class ClassicQueueSheetTest {
         assertEquals(listOf("local:-1", "local:-2", "local:-3", "local:-5", "local:-4"), SongPlayer.engineQueue.value.nextUp.take(5).map { it.uri })
         assertEquals(tracks.map { it.uri }.sorted(), SongPlayer.engineQueue.value.nextUp.map { it.uri }.sorted())
         assertEquals(0, dismissals)
+    }
+
+    @Test fun viewportOriginAccountsForEachLazyRowAndOptionalCurrentTrack() {
+        val tops = floatArrayOf(0f, 48f, 112f, 176f)
+        assertEquals(64f, virtualQueueTopInViewport(true, 0, 0, 64f) { tops[it] }, 0f)
+        assertEquals(-58f, virtualQueueTopInViewport(true, 2, 10, 64f) { tops[it] }, 0f)
+        assertEquals(-122f, virtualQueueTopInViewport(false, 2, 10, 64f) { tops[it] }, 0f)
+    }
+
+    @Test fun largeQueueComposesOnlyVisibleRowsAndCanScrollToTheEnd() {
+        Graph::class.java.getDeclaredField("app").apply { isAccessible = true }
+            .set(null, RuntimeEnvironment.getApplication())
+        fun song(i: Int) = SongsModel(i, "Track $i", "Album", "Artist", "", "", spotifyTrackId = "")
+        val tracks = (1..1000).map { i -> SongPlayer.QueueItem(song(i), "local:-$i", "$i", SongPlayer.LOCAL) }
+        SongPlayer.showProbeQueue(SongPlayer.EngineQueue(current = song(0), nextUp = tracks))
+        rule.setContent { SpotuiTheme { QueueSheet("Probe playlist") {} } }
+        val handle = hasContentDescription(rule.activity.getString(app.myspoti.engine.R.string.edit_playlist_items_move_chip))
+        assertTrue(rule.onAllNodes(handle, useUnmergedTree = true).fetchSemanticsNodes().size < 50)
+        rule.onNode(hasScrollAction()).performScrollToIndex(1001)
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodes(handle, useUnmergedTree = true).fetchSemanticsNodes().size < 50)
+        assertEquals(tracks.map { it.uri }, SongPlayer.engineQueue.value.nextUp.map { it.uri })
     }
 }
